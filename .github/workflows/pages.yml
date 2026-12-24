@@ -1,8 +1,9 @@
-name: Deploy static site to GitHub Pages
+name: Publish static site to GitHub Pages
 
 on:
   push:
-    branches: ["main"]
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -11,37 +12,80 @@ permissions:
   id-token: write
 
 concurrency:
-  group: "pages"
+  group: pages
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  publish:
+    runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v6
 
-      - name: Prepare site files
+      - name: Build static files
+        shell: bash
         run: |
-          base64 -d .site.zip.b64 > /tmp/site.zip
-          python - <<'PY'
-          import zipfile
-          with zipfile.ZipFile('/tmp/site.zip') as archive:
-              archive.extractall('.')
-          PY
-          rm -f .site.zip.b64
+          set -euo pipefail
+          base64 --decode .site.zip.b64 > /tmp/site.zip
+          mkdir -p public
+          unzip -p /tmp/site.zip index.html > public/index.html
+          unzip -p /tmp/site.zip offer.html > public/offer.html
+          test -s public/index.html
+          test -s public/offer.html
+          cat > public/privacy.html <<'HTML'
+          <!doctype html>
+          <html lang="ru">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <meta name="theme-color" content="#f3f0e9">
+            <title>Политика обработки данных — Комнаты города</title>
+            <style>
+              :root{--paper:#f3f0e9;--ink:#252923;--muted:#77796f;--line:#c9c7bc;--accent:#a34f36;--serif:Georgia,'Times New Roman',serif;--sans:Arial,Helvetica,sans-serif}
+              *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.65 var(--sans)}
+              .shell{width:min(900px,calc(100% - 40px));margin:auto}.top{padding:20px 0;border-bottom:1px solid var(--line)}
+              a{color:inherit}.brand{font:600 19px var(--serif);text-decoration:none}.brand span{color:var(--accent)}
+              main{padding:64px 0 100px}.eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent)}
+              h1{font:normal clamp(42px,7vw,72px)/1 var(--serif);letter-spacing:-.04em;margin:18px 0 32px}
+              h2{font:normal 26px var(--serif);margin:34px 0 8px}p{color:var(--muted);max-width:720px}
+              .warning{border-block:1px solid var(--accent);padding:18px 0;margin:30px 0;color:var(--ink)}
+              .back{display:inline-block;margin-top:28px;color:var(--accent);font-size:12px;text-transform:uppercase;letter-spacing:.1em}
+            </style>
+          </head>
+          <body><div class="shell">
+            <header class="top"><a class="brand" href="index.html">комнаты<span>.</span>города</a></header>
+            <main>
+              <div class="eyebrow">Правовая информация</div>
+              <h1>Политика обработки данных</h1>
+              <p class="warning"><strong>Это демонстрационный проект.</strong> На сайте нет реального сервиса аренды. Этот текст описывает только работу текущего макета и не заменяет политику конфиденциальности действующего бизнеса.</p>
+              <h2>1. Какие данные обрабатывает сайт</h2>
+              <p>Каталог не содержит регистрации, форм заявок, личного кабинета, бронирования или оплаты. Фильтры по районам, числу комнат и удобствам работают в браузере и не отправляют выбранные значения на отдельный сервер приложения.</p>
+              <h2>2. Технические данные</h2>
+              <p>Сайт размещается на GitHub Pages. При открытии страницы инфраструктура GitHub может обрабатывать технические сведения о запросах, например IP-адрес, тип браузера, время обращения и запрошенный адрес, в соответствии с собственными правилами и политиками GitHub.</p>
+              <h2>3. Внешние изображения</h2>
+              <p>Фотографии интерьеров загружаются с сервиса Unsplash. При загрузке изображений браузер обращается к домену images.unsplash.com. Условия обработки технических данных этим сервисом определяются его собственными документами.</p>
+              <h2>4. Файлы cookie и аналитика</h2>
+              <p>В макете не настроены собственные рекламные, аналитические или маркетинговые инструменты. Инфраструктурные технологии хостинга и сторонних сервисов могут работать по правилам соответствующих поставщиков.</p>
+              <h2>5. Контакты и обновления</h2>
+              <p>Контактные данные оператора реального сервиса для этого демо не предоставлены. Не отправляйте через демонстрационный сайт персональные, платёжные или иные конфиденциальные сведения. При изменении функций сайта этот текст следует пересмотреть до запуска реальной услуги.</p>
+              <a class="back" href="index.html">← Вернуться к каталогу</a>
+            </main>
+          </div></body></html>
+          HTML
+          test -s public/privacy.html
+          touch public/.nojekyll
 
-      - name: Configure Pages
+      - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v4
         with:
-          path: .
+          path: ./public
 
-      - name: Deploy to GitHub Pages
+      - name: Deploy Pages
         id: deployment
         uses: actions/deploy-pages@v4
