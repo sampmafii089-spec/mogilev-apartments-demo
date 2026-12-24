@@ -1,4 +1,4 @@
-name: Publish static site to GitHub Pages
+name: Publish ROOMA to GitHub Pages
 
 on:
   push:
@@ -23,19 +23,17 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v4
 
-      - name: Build static files
-        shell: bash
+      - name: Prepare static site
         run: |
           set -euo pipefail
-          base64 --decode .site.zip.b64 > /tmp/site.zip
           mkdir -p public
-          unzip -q /tmp/site.zip -d public
+          cp index.html offer.html privacy.html public/
+          touch public/.nojekyll
           test -s public/index.html
           test -s public/offer.html
           test -s public/privacy.html
-          touch public/.nojekyll
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
